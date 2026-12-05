@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LinkShare — Search Results</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --surface-variant: #f1f3f4;
+      --text: #202124;
+      --text-secondary: #5f6368;
+      --link: #1a73e8;
+      --link-hover: #1557b0;
+      --border: #dadce0;
+      --chip-selected-bg: #e8f0fe;
+      --chip-selected-text: #174ea6;
+      --green: #188038;
+      --green-bg: rgba(52, 168, 83, 0.14);
+      --red: #d93025;
+      --shadow: 0 1px 4px rgba(32, 33, 36, 0.08);
+    }
+
+    [data-theme="dark"] {
+      --bg: #171717;
+      --surface: #202124;
+      --surface-variant: #303134;
+      --text: #e8eaed;
+      --text-secondary: #bdc1c6;
+      --link: #8ab4f8;
+      --link-hover: #aecbfa;
+      --border: #3c4043;
+      --chip-selected-bg: #174ea6;
+      --chip-selected-text: #d2e3fc;
+      --green: #81c995;
+      --green-bg: rgba(129, 201, 149, 0.16);
+      --red: #f28b82;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 16px;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 0 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.4px;
+      color: var(--text);
+    }
+
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background-color: var(--surface-variant);
+      color: var(--text-secondary);
+    }
+
+    .live-pill.connected {
+      background-color: var(--green-bg);
+      color: var(--green);
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: currentColor;
+    }
+
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 40px;
+      height: 40px;
+      padding: 0 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background-color: var(--surface-variant);
+    }
+
+    .apk-btn {
+      background-color: var(--chip-selected-bg);
+      color: var(--chip-selected-text);
+      border-color: transparent;
+    }
+
+    .search-wrap {
+      padding: 4px 0 10px;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      height: 48px;
+      padding: 0 14px;
+      background-color: var(--surface-variant);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--link);
+      background-color: var(--surface);
+      box-shadow: 0 1px 6px rgba(26, 115, 232, 0.2);
+    }
+
+    .search-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--link);
+      flex-shrink: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 15px;
+      min-width: 0;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-secondary);
+      opacity: 0.78;
+    }
+
+    .clear-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 50%;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 16px;
+    }
+
+    .clear-btn.visible {
+      display: inline-flex;
+    }
+
+    .chips-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding: 2px 0 12px;
+      scrollbar-width: none;
+    }
+
+    .chips-row::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chip {
+      flex-shrink: 0;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 18px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip.selected {
+      background-color: var(--chip-selected-bg);
+      color: var(--chip-selected-text);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .main {
+      padding: 12px 0 40px;
+    }
+
+    .results-meta {
+      font-size: 13px;
+      color: var(--text-secondary);
+      padding: 4px 0 10px;
+    }
+
+    .results-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .result-card {
+      display: block;
+      text-decoration: none;
+      color: inherit;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      transition: transform 0.1s ease, box-shadow 0.15s ease;
+    }
+
+    .result-card:hover {
+      box-shadow: var(--shadow);
+    }
+
+    .result-source {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .favicon-box {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background-color: var(--surface-variant);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      color: var(--link);
+    }
+
+    .favicon-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .source-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .website-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .website-url {
+      font-size: 12px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .result-body {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .result-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .result-title {
+      font-size: 19px;
+      line-height: 1.3;
+      font-weight: 500;
+      color: var(--link);
+      margin-bottom: 5px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .result-card:hover .result-title {
+      text-decoration: underline;
+    }
+
+    .result-desc {
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .thumb-box {
+      width: 88px;
+      height: 88px;
+      border-radius: 12px;
+      background-color: var(--surface-variant);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      color: var(--text-secondary);
+    }
+
+    .thumb-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .result-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    .author-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .avatar-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background-color: var(--chip-selected-bg);
+      color: var(--chip-selected-text);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .avatar-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .author-name {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .post-date {
+      font-size: 12px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .category-badge {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 9px;
+      border-radius: 10px;
+      background-color: var(--surface-variant);
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .state-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px 20px;
+      text-align: center;
+      margin-top: 16px;
+    }
+
+    .state-title {
+      font-size: 17px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .state-msg {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-bottom: 16px;
+    }
+
+    .btn-primary,
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 22px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      border: none;
+      background-color: var(--link);
+      color: #ffffff;
+    }
+
+    .btn-outline {
+      width: 100%;
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--link);
+    }
+
+    .btn-outline:hover {
+      background-color: var(--surface-variant);
+    }
+
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid var(--border);
+      border-top-color: var(--link);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin: 0 auto 12px;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 480px) {
+      .thumb-box {
+        width: 76px;
+        height: 76px;
+      }
+      .result-title {
+        font-size: 17px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="container">
+      <div class="top-bar">
+        <div class="brand-group">
+          <span class="brand-title">LinkShare</span>
+          <span id="livePill" class="live-pill">
+            <span class="live-dot"></span>
+            <span id="liveText">Sync</span>
+          </span>
+        </div>
+        <div class="actions">
+          <a href="APK_DOWNLOAD/app-debug.apk" download class="icon-btn apk-btn" id="apkLink">APK</a>
+          <button type="button" class="icon-btn" id="refreshBtn" title="Refresh" aria-label="Refresh">↻</button>
+          <button type="button" class="icon-btn" id="langBtn" title="Switch Language">বাংলা</button>
+          <button type="button" class="icon-btn" id="themeBtn" title="Toggle Dark/Light Mode" aria-label="Toggle theme">🌙</button>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            type="search"
+            id="searchInput"
+            class="search-input"
+            placeholder="Search published websites..."
+            autocomplete="off"
+          />
+          <button type="button" id="clearSearchBtn" class="clear-btn" aria-label="Clear search">✕</button>
+        </div>
+      </div>
+
+      <div id="chipsRow" class="chips-row"></div>
+    </div>
+  </header>
+
+  <main class="main">
+    <div class="container">
+      <div id="resultsMeta" class="results-meta" style="display: none;"></div>
+      <div id="resultsContainer"></div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Public client-side Supabase configuration (protected by RLS; never use service_role or sb_secret_)
+      const SUPABASE_URL = "https://rttbndycnjuragolnplc.supabase.co";
+      const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_a251_pvx5WFrq8jQU-Prng_NeY_DS3d";
+      const PAGE_SIZE = 10;
+
+      const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+
+      const state = {
+        posts: [],
+        searchQuery: "",
+        selectedCategory: "All",
+        isLoading: true,
+        isLoadingMore: false,
+        hasMore: false,
+        error: null,
+        realtimeConnected: false,
+        isBengali: false,
+        theme: localStorage.getItem("linkshare_theme") ||
+          (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
+      };
+
+      const el = {
+        livePill: document.getElementById("livePill"),
+        liveText: document.getElementById("liveText"),
+        refreshBtn: document.getElementById("refreshBtn"),
+        langBtn: document.getElementById("langBtn"),
+        themeBtn: document.getElementById("themeBtn"),
+        searchInput: document.getElementById("searchInput"),
+        clearSearchBtn: document.getElementById("clearSearchBtn"),
+        chipsRow: document.getElementById("chipsRow"),
+        resultsMeta: document.getElementById("resultsMeta"),
+        resultsContainer: document.getElementById("resultsContainer")
+      };
+
+      function applyTheme() {
+        document.documentElement.setAttribute("data-theme", state.theme);
+        el.themeBtn.textContent = state.theme === "dark" ? "☀️" : "🌙";
+      }
+
+      function applyLanguage() {
+        el.langBtn.textContent = state.isBengali ? "EN" : "বাংলা";
+        el.searchInput.placeholder = state.isBengali
+          ? "ওয়েবসাইট, শিরোনাম বা পোস্টদাতা খুঁজুন..."
+          : "Search published websites...";
+      }
+
+      function sanitizeWebUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== "string") return null;
+        const trimmed = rawUrl.trim();
+        if (!trimmed) return null;
+        const lower = trimmed.toLowerCase();
+        const forbidden = ["javascript:", "data:", "file:", "content:", "intent:", "vbscript:", "about:"];
+        if (forbidden.some((prefix) => lower.startsWith(prefix))) return null;
+        if (lower.startsWith("https://") || lower.startsWith("http://")) return trimmed;
+        if (trimmed.includes("://")) return null;
+        if (trimmed.includes(".") && !trimmed.includes(" ")) return "https://" + trimmed;
+        return null;
+      }
+
+      function sanitizeMediaUrl(rawUrl) {
+        if (!rawUrl || typeof rawUrl !== "string") return "";
+        const trimmed = rawUrl.trim();
+        const lower = trimmed.toLowerCase();
+        if (lower.startsWith("https://") || lower.startsWith("http://")) return trimmed;
+        return "";
+      }
+
+      function extractCleanDomain(rawUrl) {
+        try {
+          const safe = sanitizeWebUrl(rawUrl);
+          if (!safe) return "Website";
+          const u = new URL(safe);
+          return u.hostname.replace(/^www\./i, "") || "Website";
+        } catch {
+          return "Website";
+        }
+      }
+
+      function createSvgIcon(type) {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "1.8");
+        svg.setAttribute("width", type === "globe" ? "16" : "28");
+        svg.setAttribute("height", type === "globe" ? "16" : "28");
+
+        if (type === "globe") {
+          const c = document.createElementNS(ns, "circle");
+          c.setAttribute("cx", "12");
+          c.setAttribute("cy", "12");
+          c.setAttribute("r", "9");
+          const h = document.createElementNS(ns, "line");
+          h.setAttribute("x1", "3");
+          h.setAttribute("y1", "12");
+          h.setAttribute("x2", "21");
+          h.setAttribute("y2", "12");
+          svg.append(c, h);
+        } else {
+          const r = document.createElementNS(ns, "rect");
+          r.setAttribute("x", "3");
+          r.setAttribute("y", "5");
+          r.setAttribute("width", "18");
+          r.setAttribute("height", "14");
+          r.setAttribute("rx", "2");
+          const p = document.createElementNS(ns, "polyline");
+          p.setAttribute("points", "4 17 9 12 13 15 16 12 20 17");
+          svg.append(r, p);
+        }
+        return svg;
+      }
+
+      function getCategories() {
+        const set = new Set();
+        for (const p of state.posts) {
+          const cat = (p.category || "").trim();
+          if (cat) set.add(cat);
+        }
+        return ["All", ...Array.from(set).sort((a, b) => a.localeCompare(b))];
+      }
+
+      function getFilteredPosts() {
+        const q = state.searchQuery.trim().toLowerCase();
+        const cat = state.selectedCategory;
+        return state.posts.filter((p) => {
+          const matchesCat = cat === "All" || (p.category || "").toLowerCase() === cat.toLowerCase();
+          if (!matchesCat) return false;
+          if (!q) return true;
+          return [
+            p.title,
+            p.description,
+            p.website_name,
+            p.website_url,
+            p.category,
+            p.username
+          ].some((v) => (v || "").toLowerCase().includes(q));
+        });
+      }
+
+      function renderChips() {
+        const categories = getCategories();
+        el.chipsRow.replaceChildren();
+        for (const cat of categories) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "chip" + (state.selectedCategory.toLowerCase() === cat.toLowerCase() ? " selected" : "");
+          btn.textContent = (cat === "All" && state.isBengali) ? "সব" : cat;
+          btn.addEventListener("click", () => {
+            state.selectedCategory = cat;
+            render();
+          });
+          el.chipsRow.appendChild(btn);
+        }
+      }
+
+      function renderResultCard(post) {
+        const safeUrl = sanitizeWebUrl(post.website_url) || "#";
+        const domain = extractCleanDomain(post.website_url);
+        const siteName = (post.website_name || "").trim() || domain;
+        const title = (post.title || "").trim() || siteName;
+        const desc = (post.description || "").trim() ||
+          (state.isBengali ? "বিস্তারিত দেখতে ওয়েবসাইট ভিজিট করুন" : "Visit website to explore more details");
+        const username = (post.username || "").trim() || "LinkShare User";
+        const createdDate = post.created_at ? String(post.created_at).slice(0, 10) : "";
+
+        const card = document.createElement("a");
+        card.className = "result-card";
+        card.href = safeUrl;
+        if (safeUrl !== "#") {
+          card.target = "_blank";
+          card.rel = "noopener noreferrer";
+        }
+
+        // Source Header
+        const sourceRow = document.createElement("div");
+        sourceRow.className = "result-source";
+
+        const faviconBox = document.createElement("div");
+        faviconBox.className = "favicon-box";
+        const logoUrl = sanitizeMediaUrl(post.website_logo_url);
+        if (logoUrl) {
+          const img = document.createElement("img");
+          img.src = logoUrl;
+          img.alt = siteName;
+          img.loading = "lazy";
+          img.addEventListener("error", () => {
+            faviconBox.replaceChildren(createSvgIcon("globe"));
+          });
+          faviconBox.appendChild(img);
+        } else {
+          faviconBox.appendChild(createSvgIcon("globe"));
+        }
+
+        const sourceText = document.createElement("div");
+        sourceText.className = "source-text";
+        const nameEl = document.createElement("div");
+        nameEl.className = "website-name";
+        nameEl.textContent = siteName;
+        const urlEl = document.createElement("div");
+        urlEl.className = "website-url";
+        urlEl.textContent = (post.website_url || "").trim() || domain;
+        sourceText.append(nameEl, urlEl);
+        sourceRow.append(faviconBox, sourceText);
+
+        // Main Row
+        const bodyRow = document.createElement("div");
+        bodyRow.className = "result-body";
+
+        const contentCol = document.createElement("div");
+        contentCol.className = "result-content";
+        const titleEl = document.createElement("div");
+        titleEl.className = "result-title";
+        titleEl.textContent = title;
+        const descEl = document.createElement("div");
+        descEl.className = "result-desc";
+        descEl.textContent = desc;
+        contentCol.append(titleEl, descEl);
+
+        const thumbBox = document.createElement("div");
+        thumbBox.className = "thumb-box";
+        const imageUrl = sanitizeMediaUrl(post.image_url);
+        if (imageUrl) {
+          const img = document.createElement("img");
+          img.src = imageUrl;
+          img.alt = siteName;
+          img.loading = "lazy";
+          img.addEventListener("error", () => {
+            thumbBox.replaceChildren(createSvgIcon("image"));
+          });
+          thumbBox.appendChild(img);
+        } else {
+          thumbBox.appendChild(createSvgIcon("image"));
+        }
+
+        bodyRow.append(contentCol, thumbBox);
+
+        // Footer Row
+        const footerRow = document.createElement("div");
+        footerRow.className = "result-footer";
+
+        const authorWrap = document.createElement("div");
+        authorWrap.className = "author-wrap";
+
+        const avatarBox = document.createElement("div");
+        avatarBox.className = "avatar-box";
+        const avatarInitial = username.charAt(0).toUpperCase() || "U";
+        const avatarUrl = sanitizeMediaUrl(post.profile_image_url);
+        if (avatarUrl) {
+          const img = document.createElement("img");
+          img.src = avatarUrl;
+          img.alt = username;
+          img.loading = "lazy";
+          img.addEventListener("error", () => {
+            avatarBox.textContent = avatarInitial;
+          });
+          avatarBox.appendChild(img);
+        } else {
+          avatarBox.textContent = avatarInitial;
+        }
+
+        const authorName = document.createElement("span");
+        authorName.className = "author-name";
+        authorName.textContent = username;
+        authorWrap.append(avatarBox, authorName);
+
+        if (createdDate) {
+          const dateEl = document.createElement("span");
+          dateEl.className = "post-date";
+          dateEl.textContent = "• " + createdDate;
+          authorWrap.appendChild(dateEl);
+        }
+
+        footerRow.appendChild(authorWrap);
+
+        if ((post.category || "").trim()) {
+          const badge = document.createElement("span");
+          badge.className = "category-badge";
+          badge.textContent = post.category.trim();
+          footerRow.appendChild(badge);
+        }
+
+        card.append(sourceRow, bodyRow, footerRow);
+        return card;
+      }
+
+      function render() {
+        el.livePill.classList.toggle("connected", state.realtimeConnected);
+        el.liveText.textContent = state.realtimeConnected ? "Live" : "Sync";
+        el.clearSearchBtn.classList.toggle("visible", state.searchQuery.length > 0);
+        renderChips();
+
+        el.resultsContainer.replaceChildren();
+
+        if (state.isLoading && state.posts.length === 0) {
+          el.resultsMeta.style.display = "none";
+          const box = document.createElement("div");
+          box.className = "state-card";
+          const spinner = document.createElement("div");
+          spinner.className = "spinner";
+          const msg = document.createElement("div");
+          msg.className = "state-msg";
+          msg.textContent = state.isBengali
+            ? "LinkShare থেকে প্রকাশিত ওয়েবসাইট লোড হচ্ছে..."
+            : "Loading published websites from LinkShare...";
+          box.append(spinner, msg);
+          el.resultsContainer.appendChild(box);
+          return;
+        }
+
+        if (state.error && state.posts.length === 0) {
+          el.resultsMeta.style.display = "none";
+          const box = document.createElement("div");
+          box.className = "state-card";
+          const t = document.createElement("div");
+          t.className = "state-title";
+          t.textContent = state.isBengali ? "LinkShare সংযোগে সমস্যা হয়েছে" : "Failed to load LinkShare";
+          const m = document.createElement("div");
+          m.className = "state-msg";
+          m.textContent = state.error;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-primary";
+          btn.textContent = state.isBengali ? "পুনরায় চেষ্টা" : "Retry";
+          btn.addEventListener("click", () => fetchPosts(false));
+          box.append(t, m, btn);
+          el.resultsContainer.appendChild(box);
+          return;
+        }
+
+        const filtered = getFilteredPosts();
+        if (filtered.length === 0) {
+          el.resultsMeta.style.display = "none";
+          const isFiltered = state.searchQuery.trim() !== "" || state.selectedCategory !== "All";
+          const box = document.createElement("div");
+          box.className = "state-card";
+          const t = document.createElement("div");
+          t.className = "state-title";
+          t.textContent = isFiltered
+            ? (state.isBengali ? "কোনো ফলাফল পাওয়া যায়নি" : "No matching results found")
+            : (state.isBengali ? "এখনো কোনো ওয়েবসাইট প্রকাশিত হয়নি" : "No published websites yet");
+          const m = document.createElement("div");
+          m.className = "state-msg";
+          m.textContent = isFiltered
+            ? (state.isBengali ? "অন্য কীওয়ার্ড লিখুন অথবা ফিল্টার রিসেট করুন।" : "Try another query or reset filters.")
+            : (state.isBengali ? "LinkShare-এ নতুন ওয়েবসাইট প্রকাশ হলে এখানে দেখাবে।" : "Websites published in LinkShare will appear here.");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-primary";
+          btn.textContent = isFiltered
+            ? (state.isBengali ? "ফিল্টার রিসেট করুন" : "Reset filters")
+            : (state.isBengali ? "রিফ্রেশ করুন" : "Refresh");
+          btn.addEventListener("click", () => {
+            if (isFiltered) {
+              state.searchQuery = "";
+              state.selectedCategory = "All";
+              el.searchInput.value = "";
+              render();
+            } else {
+              fetchPosts(false);
+            }
+          });
+          box.append(t, m, btn);
+          el.resultsContainer.appendChild(box);
+          return;
+        }
+
+        el.resultsMeta.style.display = "block";
+        el.resultsMeta.textContent = state.isBengali
+          ? `প্রায় ${filtered.length}টি প্রকাশিত ওয়েবসাইট`
+          : `Showing ${filtered.length} published website${filtered.length === 1 ? "" : "s"}`;
+
+        const list = document.createElement("div");
+        list.className = "results-list";
+        for (const post of filtered) {
+          list.appendChild(renderResultCard(post));
+        }
+        el.resultsContainer.appendChild(list);
+
+        if (state.hasMore || state.isLoadingMore) {
+          const moreBtn = document.createElement("button");
+          moreBtn.type = "button";
+          moreBtn.className = "btn-outline";
+          moreBtn.disabled = state.isLoadingMore;
+          moreBtn.textContent = state.isLoadingMore
+            ? (state.isBengali ? "আরও লোড হচ্ছে..." : "Loading more results...")
+            : (state.isBengali ? "আরও ফলাফল দেখুন" : "More results");
+          moreBtn.addEventListener("click", () => fetchPosts(true));
+          el.resultsContainer.appendChild(moreBtn);
+        }
+      }
+
+      async function fetchPosts(loadMore) {
+        if (loadMore && (state.isLoadingMore || !state.hasMore)) return;
+
+        const offset = loadMore ? state.posts.length : 0;
+        if (loadMore) {
+          state.isLoadingMore = true;
+        } else {
+          state.isLoading = state.posts.length === 0;
+          state.error = null;
+        }
+        render();
+
+        try {
+          const { data, error } = await supabase
+            .from("shared_links")
+            .select("id, user_id, username, profile_image_url, website_name, website_logo_url, website_url, title, description, image_url, category, created_at, is_flagged")
+            .eq("is_flagged", false)
+            .order("created_at", { ascending: false })
+            .range(offset, offset + PAGE_SIZE);
+
+          if (error) throw error;
+
+          const rows = Array.isArray(data) ? data : [];
+          state.hasMore = rows.length > PAGE_SIZE;
+          const pageRows = rows.slice(0, PAGE_SIZE).filter((r) => sanitizeWebUrl(r.website_url));
+
+          if (loadMore) {
+            const seen = new Set(state.posts.map((p) => p.id));
+            const merged = state.posts.concat(pageRows.filter((p) => !seen.has(p.id)));
+            state.posts = merged;
+          } else {
+            state.posts = pageRows;
+          }
+          state.error = null;
+        } catch (err) {
+          state.error = err && err.message ? err.message : "Unable to fetch shared_links";
+        } finally {
+          state.isLoading = false;
+          state.isLoadingMore = false;
+          render();
+        }
+      }
+
+      function initRealtime() {
+        supabase
+          .channel("public:shared_links")
+          .on(
+            "postgres_changes",
+            { event: "*", schema: "public", table: "shared_links" },
+            () => {
+              fetchPosts(false);
+            }
+          )
+          .subscribe((status) => {
+            state.realtimeConnected = status === "SUBSCRIBED";
+            render();
+          });
+      }
+
+      el.themeBtn.addEventListener("click", () => {
+        state.theme = state.theme === "dark" ? "light" : "dark";
+        localStorage.setItem("linkshare_theme", state.theme);
+        applyTheme();
+      });
+
+      el.langBtn.addEventListener("click", () => {
+        state.isBengali = !state.isBengali;
+        applyLanguage();
+        render();
+      });
+
+      el.refreshBtn.addEventListener("click", () => fetchPosts(false));
+
+      el.searchInput.addEventListener("input", (e) => {
+        state.searchQuery = e.target.value;
+        render();
+      });
+
+      el.clearSearchBtn.addEventListener("click", () => {
+        state.searchQuery = "";
+        el.searchInput.value = "";
+        el.searchInput.focus();
+        render();
+      });
+
+      applyTheme();
+      applyLanguage();
+      fetchPosts(false);
+      initRealtime();
+    })();
+  </script>
+</body>
+</html>
